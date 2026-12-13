@@ -2,9 +2,10 @@ import {Routes,Route,Navigate} from 'react-router-dom'
 import {useApp} from './store.jsx'
 import {CustomerLayout,DashboardShell,home} from './layout.jsx'
 import {Auth,Chat,AiLog} from './pages.jsx'
-import {MyOrders,MyOrderDetail,MyRefunds,MyTickets,MyTicketDetail,MyAccount} from './customer.jsx'
+import {MyOrders,MyOrderDetail,MyRefunds,MyAccount} from './customer.jsx'
+import {CustomerPortal,MyTickets,MyTicketDetail} from './portal.jsx'
 import {StaffOrders,StaffOrderDetail,StaffRefunds,StaffTickets,StaffTicketDetail,StaffProfile} from './staff.jsx'
-import {CustomerPortal,AgentDashboard,AdminDashboard,AgentsPage,ConversationsPage} from './dashboards.jsx'
+import {AgentDashboard,AdminDashboard,AgentsPage,ConversationsPage} from './dashboards.jsx'
 function Guard({role}){
   const {user}=useApp()
   if(user.role===role)return role==='customer'?<CustomerLayout/>:<DashboardShell/>

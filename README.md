@@ -19,5 +19,7 @@ Data lives in src/store.jsx. Replace its functions with fetch() calls to the bac
 Deploy on Vercel: root folder = this folder, framework Vite (vercel.json handles page refreshes).
 
 ## Separate screens
-- Customer portal (/portal): My orders (cards with tracking), Refunds (request form and progress), Help and support (tickets as a conversation), My account.
-- Agent and admin dashboards (/agent, /admin): Orders table with status updates, Refund review queue, Tickets table with assign and status, ticket detail with a side panel, Conversations, AI action log. Admin also has Agents.
+- Customer portal (/portal): a support portal. The home page is the ticket form (category, related order, subject, details). Submitting opens the ticket, the AI agent replies instantly, and staff replies arrive in the same thread with a progress tracker. Also: My tickets, Orders, Refunds, AI chat, My account.
+- Agent and admin dashboards (/agent, /admin): app-style shell with a fixed sidebar (grouped nav with live counts), top bar with ticket search, KPI strip and dense panels and tables. Orders, Refunds, Tickets (assign and status), ticket detail, Conversations inbox, AI action log. Admin also has Agents.
+
+Files: layout.jsx (shells), dashboards.jsx (staff overview pages), portal.jsx (customer ticket flow), staff.jsx and customer.jsx (list and detail pages).

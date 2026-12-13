@@ -1,5 +1,5 @@
-import {useState} from 'react'
-import {useParams} from 'react-router-dom'
+import {useEffect,useState} from 'react'
+import {useParams,useSearchParams} from 'react-router-dom'
 import s from './screens.module.css'
 import {useApp,STATUSES,L} from './store.jsx'
 import {Card,Badge,Button,Input,Modal,EmptyState,PageHeader,useToast,cx} from './ui.jsx'
@@ -34,11 +34,12 @@ export function StaffRefunds(){
         <td>{r.status==='Pending'&&<span className={s.actions}><Button size="sm" onClick={()=>{setRefund(r.id,'Approved');toast(r.id+' approved','success')}}>Approve</Button><Button size="sm" variant="danger" onClick={()=>{setRefund(r.id,'Rejected');toast(r.id+' rejected','info')}}>Reject</Button></span>}</td></tr>)}</Tbl>:<EmptyState title={'No '+f.toLowerCase()+' refunds'} text="Nothing to review in this list."/>}</Card></>
 }
 export function StaffTickets(){
-  const {tickets,patchTicket,agents}=useApp(),[q,setQ]=useState(''),[st,setSt]=useState('All'),[as,setAs]=useState('All')
+  const {tickets,patchTicket,agents}=useApp(),[sp]=useSearchParams(),[q,setQ]=useState(sp.get('q')||''),[st,setSt]=useState('All'),[as,setAs]=useState('All')
+  useEffect(()=>{setQ(sp.get('q')||'')},[sp])
   const rows=tickets.filter(t=>(st==='All'||t.status===st)&&(as==='All'||(as==='Unassigned'?!t.assignee:t.assignee===as))&&(t.id+t.subject+t.by).toLowerCase().includes(q.toLowerCase()))
   return <><PageHeader title="Support tickets" subtitle={tickets.filter(t=>t.status!=='Resolved').length+' open'}/>
     <Card><div className={s.toolbar}><input aria-label="Search tickets" placeholder="Search tickets" value={q} onChange={e=>setQ(e.target.value)}/><select aria-label="Filter by status" value={st} onChange={e=>setSt(e.target.value)}><option>All</option><option>Open</option><option>In progress</option><option>Resolved</option></select><select aria-label="Filter by agent" value={as} onChange={e=>setAs(e.target.value)}><option>All</option><option>Unassigned</option>{agents.map(a=><option key={a.id}>{a.name}</option>)}</select></div>
-      {rows.length?<Tbl head={['ID','Subject','Customer','Order','Assigned to','Status']}>{rows.map(t=><tr key={t.id}><td><L to={'/tickets/'+t.id}><strong>{t.id}</strong></L></td><td>{t.subject}</td><td>{t.by}</td><td>{t.order}</td>
+      {rows.length?<Tbl head={['ID','Subject','Category','Customer','Order','Assigned to','Status']}>{rows.map(t=><tr key={t.id}><td><L to={'/tickets/'+t.id}><strong>{t.id}</strong></L></td><td>{t.subject}</td><td>{t.category||'General'}</td><td>{t.by}</td><td>{t.order}</td>
         <td><Sel label={'Assign '+t.id} value={t.assignee} onChange={e=>patchTicket(t.id,{assignee:e.target.value})}><option value="">Unassigned</option>{agents.map(a=><option key={a.id}>{a.name}</option>)}</Sel></td>
         <td><Sel label={'Status of '+t.id} value={t.status} onChange={e=>patchTicket(t.id,{status:e.target.value})}>{['Open','In progress','Resolved'].map(x=><option key={x}>{x}</option>)}</Sel></td></tr>)}</Tbl>:<EmptyState title="No tickets found" text="Tickets from customers and the AI agent show up here."/>}</Card></>
 }
@@ -46,9 +47,9 @@ export function StaffTicketDetail(){
   const {id}=useParams(),{tickets,patchTicket,replyTicket,agents}=useApp(),t=tickets.find(x=>x.id===id),[txt,setTxt]=useState('')
   if(!t)return <EmptyState title="Ticket not found"/>
   return <><PageHeader title={t.id+' · '+t.subject} actions={<Badge tone={tone(t.status)}>{t.status}</Badge>}/><div className={s.split}>
-    <Card title="Conversation"><div className={s.thread}>{t.msgs.map((m,i)=><div key={i} className={cx(s.bub,m.who==='agent'?s.mine:s.theirs)}><div className={s.who}>{m.who==='agent'?'Support team':'Customer'}</div>{m.text}</div>)}</div>
+    <Card title="Conversation"><div className={s.thread}>{t.msgs.map((m,i)=><div key={i} className={cx(s.bub,m.who==='agent'?s.mine:m.who==='ai'?s.ai:s.theirs)}><div className={s.who}>{m.who==='agent'?'Support team':m.who==='ai'?'AI agent':'Customer'}{m.t?' · '+m.t:''}</div>{m.text}</div>)}</div>
       <form className={s.row} onSubmit={e=>{e.preventDefault();if(txt.trim()){replyTicket(t.id,'agent',txt);if(t.status==='Open')patchTicket(t.id,{status:'In progress'});setTxt('')}}}><Input label="Reply" value={txt} onChange={e=>setTxt(e.target.value)} style={{minWidth:240}}/><Button>Send reply</Button></form></Card>
-    <Card title="Ticket details"><dl className={s.kv}><dt>Customer</dt><dd>{t.by}</dd><dt>Order</dt><dd>{t.order==='None'?'None':<L to={'/orders/'+t.order}>{t.order}</L>}</dd>
+    <Card title="Ticket details"><dl className={s.kv}><dt>Customer</dt><dd>{t.by}</dd><dt>Category</dt><dd>{t.category||'General'}</dd>{t.created&&<><dt>Opened</dt><dd>{t.created}</dd></>}<dt>Order</dt><dd>{t.order==='None'?'None':<L to={'/orders/'+t.order}>{t.order}</L>}</dd>
       <dt><label htmlFor="as">Assign</label></dt><dd><select id="as" aria-label="Assign" className={s.inl} value={t.assignee} onChange={e=>patchTicket(t.id,{assignee:e.target.value})}><option value="">Unassigned</option>{agents.map(a=><option key={a.id}>{a.name}</option>)}</select></dd>
       <dt><label htmlFor="st">Status</label></dt><dd><select id="st" aria-label="Status" className={s.inl} value={t.status} onChange={e=>patchTicket(t.id,{status:e.target.value})}>{['Open','In progress','Resolved'].map(x=><option key={x}>{x}</option>)}</select></dd></dl>
       <div><Button variant="secondary" onClick={()=>patchTicket(t.id,{status:'Resolved'})}>Mark resolved</Button></div></Card></div></>
