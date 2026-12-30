@@ -8,6 +8,7 @@ const {
   appendConversationMessage,
   listConversationMessages,
 } = require('../controllers/conversation.controller');
+const { generateAiReply } = require('../controllers/aiReply.controller');
 const { authenticate, authorizeRoles, ROLES } = require('../middlewares/auth.middleware');
 const {
   validateBodyFields,
@@ -62,6 +63,7 @@ router.post(
   ]),
   appendConversationMessage
 );
+router.post('/:id/reply', validateQueryFields([]), validateBodyFields([]), generateAiReply);
 router.get('/:id/messages', validateQueryFields(['page', 'limit']), listConversationMessages);
 router.get('/:id', validateQueryFields([]), getConversationById);
 router.patch(
