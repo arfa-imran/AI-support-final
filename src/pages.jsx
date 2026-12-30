@@ -7,23 +7,24 @@ import {ScrollText} from 'lucide-react'
 const Field=({l,...p})=><label className="f">{l}<input {...p}/></label>
 
 export function Auth({mode}){
-  const {login}=useApp(),nav=useNavigate(),reg=mode==='register',staff=mode==='staff'
-  const [role,setRole]=useState('agent'),[email,setEmail]=useState(''),[pw,setPw]=useState(''),[pw2,setPw2]=useState(''),[err,setErr]=useState('')
+  const {login,register}=useApp(),nav=useNavigate(),reg=mode==='register',staff=mode==='staff'
+  const [role,setRole]=useState('agent'),[name,setName]=useState(''),[email,setEmail]=useState(''),[pw,setPw]=useState(''),[pw2,setPw2]=useState(''),[err,setErr]=useState(''),[busy,setBusy]=useState(false)
   const edit=set=>e=>{set(e.target.value);setErr('')}
-  const go=e=>{e.preventDefault()
+  const go=async e=>{e.preventDefault();setErr('')
     if(pw.length<6)return setErr('Password must be at least 6 characters.')
     if(reg&&pw!==pw2)return setErr('Passwords do not match.')
-    const r=staff?role:'customer';login(r,email);nav(r==='customer'?'/portal':'/'+r)}
+    const r=staff?role:'customer';setBusy(true);try{if(reg)await register(name,email,pw);else await login(email,pw,r);nav(r==='customer'?'/portal':'/'+r)}catch(error){setErr(error.message)}finally{setBusy(false)}}
   return <AuthLayout><form className="card" onSubmit={go} noValidate={false}>
     <h1>{reg?'Create account':staff?'Staff log in':'Customer log in'}</h1>
+    {reg&&<Field l="Full name" required autoComplete="name" value={name} onChange={edit(setName)}/>}
     {staff&&<div className="seg" role="radiogroup" aria-label="I am a">{['agent','admin'].map(r=><button type="button" key={r} role="radio" aria-checked={role===r} className={role===r?'on':''} onClick={()=>setRole(r)}>{r}</button>)}</div>}
     <Field l="Email" type="email" required autoComplete="email" value={email} onChange={edit(setEmail)}/>
     <PasswordInput label="Password" required autoComplete={reg?'new-password':'current-password'} value={pw} onChange={edit(setPw)}/>
     {reg&&<PasswordInput label="Confirm password" required autoComplete="new-password" value={pw2} onChange={edit(setPw2)}/>}
     <p className="err" role="alert" hidden={!err}>{err}</p>
-    <button className="btn">{reg?'Create account':'Log in'}</button>
+    <button className="btn" disabled={busy}>{busy?'Please wait…':reg?'Create account':'Log in'}</button>
     <p className="mute">{reg?<>Have an account? <Link to="/login">Log in</Link></>:staff?<Link to="/portal">Go to the customer portal</Link>:<>No account? <Link to="/register">Register</Link> · <Link to="/portal">Continue as guest</Link></>}</p>
-    <p className="mute">Demo mode: any email and a 6+ character password works.</p></form></AuthLayout>
+    <p className="mute">Use your registered account credentials. Staff accounts must be provisioned by an administrator.</p></form></AuthLayout>
 }
 
 export function Chat(){
