@@ -47,35 +47,52 @@ const generateAiReply = async (req, res, next) => {
           .join('\n')
       : 'This customer has no orders.';
 
-    const model = process.env.GEMINI_MODEL || 'gemini-flash-latest';
+    const models = [
+      ...new Set(
+        [process.env.GEMINI_MODEL?.trim(), 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-flash-latest']
+          .filter(Boolean)
+      ),
+    ];
+    const requestBody = JSON.stringify({
+      systemInstruction: { parts: [{ text: `${SYSTEM_PROMPT}\n\nOrder data:\n${orderText}` }] },
+      contents: history.map((m) => ({
+        role: m.role === 'assistant' ? 'model' : 'user',
+        parts: [{ text: m.content }],
+      })),
+    });
+
     let content = '';
-    try {
-      const response = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
-          body: JSON.stringify({
-            systemInstruction: { parts: [{ text: `${SYSTEM_PROMPT}\n\nOrder data:\n${orderText}` }] },
-            contents: history.map((m) => ({
-              role: m.role === 'assistant' ? 'model' : 'user',
-              parts: [{ text: m.content }],
-            })),
-          }),
-          signal: AbortSignal.timeout(30000),
-        }
-      );
-      const data = await response.json();
-      if (!response.ok) console.error('Gemini error', response.status, data.error?.message);
-      content = (data.candidates?.[0]?.content?.parts || [])
-        .map((p) => p.text || '')
-        .join('')
-        .trim()
-        .slice(0, 10000);
-    } catch (error) {
-      console.error('Gemini request failed:', error.message);
+    for (const model of models) {
+      try {
+        const response = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+            body: requestBody,
+            signal: AbortSignal.timeout(12000),
+          }
+        );
+        const data = await response.json();
+        if (!response.ok) console.error('Gemini error', model, response.status, data.error?.message);
+        content = (data.candidates?.[0]?.content?.parts || [])
+          .map((p) => p.text || '')
+          .join('')
+          .trim()
+          .slice(0, 10000);
+      } catch (error) {
+        console.error('Gemini request failed:', model, error.message);
+      }
+      if (content) {
+        console.log('Gemini reply from', model);
+        break;
+      }
     }
-    if (!content) return fail(res, 502, 'The AI service could not reply. Please try again.');
+
+    // Clearly labelled backup answer, so the customer is never left without a reply.
+    if (!content) {
+      content = `(Automatic reply: the AI is busy right now.)\nYour recent orders:\n${orderText}\nTo reach a person, type "talk to a human".`;
+    }
 
     const message = await ConversationMessage.create({
       conversation: conversation._id,
