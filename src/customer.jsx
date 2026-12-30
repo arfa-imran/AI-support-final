@@ -1,4 +1,4 @@
-import {useState} from 'react'
+import {useEffect,useState} from 'react'
 import {Link,useNavigate,useParams,useSearchParams} from 'react-router-dom'
 import {RotateCcw,LifeBuoy,MessageSquare} from 'lucide-react'
 import s from './screens.module.css'
@@ -52,7 +52,8 @@ export function MyTickets(){
     <Card title="My tickets">{mine.length?mine.map(k=><div className={s.line} key={k.id}><div><Link to={'/portal/tickets/'+k.id}><strong>{k.id}</strong></Link> · {k.subject}<div className={s.muted}>{k.assignee?'Handled by '+k.assignee:'Waiting for an agent'} · {k.msgs.length} message(s)</div></div><Badge tone={tone(k.status)}>{k.status}</Badge></div>):<EmptyState icon={LifeBuoy} title="No tickets yet" text="Contact support above and your conversation will appear here."/>}</Card></div></>
 }
 export function MyTicketDetail(){
-  const {id}=useParams(),{tickets,replyTicket,patchTicket,user}=useApp(),k=tickets.find(x=>x.id===id&&x.by===user.email),[txt,setTxt]=useState('')
+  const {id}=useParams(),{tickets,replyTicket,loadThread,patchTicket,user}=useApp(),k=tickets.find(x=>x.id===id&&x.by===user.email),[txt,setTxt]=useState('')
+  useEffect(()=>{loadThread(id).catch(console.error)},[id])
   if(!k)return <EmptyState title="Ticket not found" action={<Link className={s.linkBtn} to="/portal/tickets">Back to help</Link>}/>
   return <><PageHeader title={k.subject} subtitle={k.id+' · '+(k.assignee?'Handled by '+k.assignee:'Waiting for an agent')} actions={<Badge tone={tone(k.status)}>{k.status}</Badge>}/>
     <Card title="Conversation with support"><div className={s.thread}>{k.msgs.map((m,i)=><div key={i} className={cx(s.bub,m.who==='customer'?s.mine:s.theirs)}><div className={s.who}>{m.who==='customer'?'You':'Support team'}</div>{m.text}</div>)}</div>

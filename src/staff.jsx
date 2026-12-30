@@ -1,4 +1,4 @@
-import {useState} from 'react'
+import {useEffect,useState} from 'react'
 import {useParams} from 'react-router-dom'
 import s from './screens.module.css'
 import {useApp,STATUSES,L} from './store.jsx'
@@ -43,7 +43,8 @@ export function StaffTickets(){
         <td><Sel label={'Status of '+t.id} value={t.status} onChange={e=>patchTicket(t.id,{status:e.target.value})}>{['Open','In progress','Resolved'].map(x=><option key={x}>{x}</option>)}</Sel></td></tr>)}</Tbl>:<EmptyState title="No tickets found" text="Tickets from customers and the AI agent show up here."/>}</Card></>
 }
 export function StaffTicketDetail(){
-  const {id}=useParams(),{tickets,patchTicket,replyTicket,agents}=useApp(),t=tickets.find(x=>x.id===id),[txt,setTxt]=useState('')
+  const {id}=useParams(),{tickets,patchTicket,replyTicket,loadThread,agents}=useApp(),t=tickets.find(x=>x.id===id),[txt,setTxt]=useState('')
+  useEffect(()=>{loadThread(id).catch(console.error)},[id])
   if(!t)return <EmptyState title="Ticket not found"/>
   return <><PageHeader title={t.id+' · '+t.subject} actions={<Badge tone={tone(t.status)}>{t.status}</Badge>}/><div className={s.split}>
     <Card title="Conversation"><div className={s.thread}>{t.msgs.map((m,i)=><div key={i} className={cx(s.bub,m.who==='agent'?s.mine:s.theirs)}><div className={s.who}>{m.who==='agent'?'Support team':'Customer'}</div>{m.text}</div>)}</div>
