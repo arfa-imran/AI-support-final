@@ -1,4 +1,5 @@
-import {useState} from 'react'
+import {useState,useEffect} from 'react'
+import {apiGet} from './api'
 import {Link,useNavigate} from 'react-router-dom'
 const plural=(n,w)=>n+' '+w+(n===1?'':'s')
 import {RotateCcw,LifeBuoy,MessageSquare,Send,ShoppingBag,Inbox,Bot,Users,Plus,CheckCircle2} from 'lucide-react'
@@ -20,10 +21,12 @@ function RequestsCard(){
   return <Card title="Customer requests">{requests.length?requests.slice(0,5).map(r=><div className={s.row} key={r.id}><span>{r.text}<div className={s.muted}>{r.customer} · {r.t}</div></span><Badge tone="info">{r.intent}</Badge></div>):<EmptyState icon={MessageSquare} title="No customer requests yet" text="Messages customers send to the AI agent show up here."/>}<L to="/conversations">View conversations</L></Card>
 }
 export function ConversationsPage(){
-  const {convos,msgs}=useApp(),all=[{id:'Live',customer:'Customer (current chat)',t:'now',msgs},...convos],[sel,setSel]=useState('Live'),c=all.find(x=>x.id===sel)||all[0]
+  const {convos}=useApp(),[sel,setSel]=useState(null),[list,setList]=useState([]),c=convos.find(x=>x.id===sel)||convos[0]
+  useEffect(()=>{setList([]);if(!c)return;let live=true;apiGet(`/conversations/${c.id}/messages?limit=100`).then(d=>{if(live)setList(d.messages||[])}).catch(console.error);return()=>{live=false}},[c?.id])
   return <><PageHeader title="Conversations" subtitle="Every customer chat with the AI agent."/>
-    <div className={`${s.grid} ${s.g2}`}><Card title={c.id+' · '+c.customer}><div className="thread">{c.msgs.map((m,i)=><div key={i} className={'b '+(m.who==='me'?'me':'bot')}>{m.text}{m.who==='bot'&&m.intent&&<div className="mute">Intent detected: {m.intent}</div>}{m.action&&<div className="act"><strong>{m.action.label}</strong><br/>{m.action.detail}</div>}</div>)}</div></Card>
-      <Card title="All conversations">{all.map(x=><button key={x.id} className={s.convo+(x.id===c.id?' '+s.convoOn:'')} onClick={()=>setSel(x.id)}><span>{x.id} · {x.customer}</span><span className={s.muted}>{x.sample?'sample · ':''}{x.t}</span></button>)}</Card></div></>
+    {c?<div className={`${s.grid} ${s.g2}`}><Card title={c.id+' · '+c.customer}><div className="thread">{list.map(m=><div key={m._id} className={'b '+(m.role==='user'?'me':'bot')}><div className="mute">{m.role==='user'?'Customer':m.role==='assistant'?'AI':'Support'}</div>{m.content}</div>)}</div></Card>
+      <Card title="All conversations">{convos.map(x=><button key={x.id} className={s.convo+(x.id===c.id?' '+s.convoOn:'')} onClick={()=>setSel(x.id)}><span>{x.id} · {x.customer}</span><span className={s.muted}>{x.t}</span></button>)}</Card></div>
+    :<Card><EmptyState icon={MessageSquare} title="No conversations yet"/></Card>}</>
 }
 export function CustomerPortal(){
   const {user,orders,send}=useApp(),nav=useNavigate(),[q,setQ]=useState('')

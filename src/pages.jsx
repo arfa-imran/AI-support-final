@@ -35,17 +35,17 @@ function PastChat({c}){
 }
 
 export function Chat(){
-  const {msgs,busy,send,clearChat,convos,user,tickets,loadThread}=useApp(),[t,setT]=useState(''),box=useRef()
+  const {msgs,busy,send,clearChat,convos,user,tickets,loadThread,addAgentMessages}=useApp(),[t,setT]=useState(''),box=useRef()
   // scroll only the message list, never the whole page
   useEffect(()=>{const el=box.current;if(el)el.scrollTop=el.scrollHeight},[msgs,busy])
-  const ticketId=[...msgs].reverse().find(m=>m.ticketId)?.ticketId||tickets[0]?.id
+  const ticketId=[...msgs].reverse().find(m=>m.ticketId)?.ticketId
   // check for new agent replies every 15 seconds while this page is visible
   useEffect(()=>{if(!ticketId)return;const check=()=>{if(!document.hidden)loadThread(ticketId).catch(console.error)};check();const timer=setInterval(check,15000);return()=>clearInterval(timer)},[ticketId])
   const agentReplies=(tickets.find(x=>x.id===ticketId)?.msgs||[]).slice(1).filter(m=>m.who==='agent')
+  useEffect(()=>{addAgentMessages(agentReplies)},[agentReplies.map(m=>m.id).join()])
   const past=convos.filter(c=>c.customer===user.name)
   return <div className="card chat"><div className="row between"><h1>Chat</h1><button type="button" className="btn sm alt" onClick={clearChat} disabled={msgs.length<=1}>New chat</button></div>
-    <div className="msgs" ref={box} role="log" aria-live="polite" aria-label="Conversation with the AI agent">{msgs.map((m,i)=><div key={i} className={'b '+m.who}>{m.text}{m.who==='bot'&&m.intent&&<div className="mute">Intent detected: {m.intent}</div>}{m.action&&<div className="act"><strong>{m.action.label}</strong><br/>{m.action.detail}</div>}</div>)}{busy&&<div className="b bot dots">Typing…</div>}</div>
-    {agentReplies.length>0&&<div className="agentbox" role="log" aria-label="Replies from our team"><strong>Replies from our team</strong>{agentReplies.map((m,i)=><div key={i}>Agent: {m.text}</div>)}</div>}
+    <div className="msgs" ref={box} role="log" aria-live="polite" aria-label="Conversation with the AI agent">{msgs.map((m,i)=><div key={i} className={'b '+(m.who==='agent'?'bot':m.who)}>{m.who==='agent'&&<div className="mute">Support agent</div>}{m.text}{m.who==='bot'&&m.intent&&<div className="mute">Intent detected: {m.intent}</div>}{m.action&&<div className="act"><strong>{m.action.label}</strong><br/>{m.action.detail}</div>}</div>)}{busy&&<div className="b bot dots">Typing…</div>}</div>
     {past.length>0&&<details className="mute pastbox"><summary>Past chats ({past.length})</summary><div className="pastlist">{past.map(c=><PastChat key={c.id} c={c}/>)}</div></details>}
     <div className="chips">{['Where is ORD-1001?','Refund ORD-1001','Refund ORD-1004','Talk to a human'].map(q=><button type="button" key={q} className="chip" disabled={busy} onClick={()=>send(q)}>{q}</button>)}</div>
     <form className="row chatform" onSubmit={e=>{e.preventDefault();if(!t.trim()||busy)return;send(t);setT('')}}><input aria-label="Message" value={t} onChange={e=>setT(e.target.value)} placeholder="Type your message" autoComplete="off"/><button className="btn" disabled={busy||!t.trim()}>Send</button></form></div>
