@@ -53,3 +53,8 @@ th{color:var(--text-2);font-size:.8rem;font-weight:600;background:var(--subtle)}
 .empty{color:var(--text-2);background:var(--subtle);padding:24px 12px;border-radius:var(--r);text-align:center;margin:0}
 
 @media(max-width:600px){.b{max-width:92%}.row:not(.chatform){flex-direction:column;align-items:stretch}.row.between{flex-direction:row;align-items:center}}
+
+.chat .msgs{min-height:120px}
+.agentbox,.pastbox{flex:none}
+.agentbox{max-height:130px;overflow:auto;border:1px solid currentColor;border-radius:12px;padding:8px 12px}
+.pastlist{max-height:120px;overflow:auto}
