@@ -20,3 +20,20 @@
 .split{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}@media(min-width:1024px){.split{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)}}
 .kv{display:grid;grid-template-columns:110px 1fr;gap:10px;font-size:.92rem;margin:0}.kv dt{color:var(--text-2)}.kv dd{margin:0}
 .line{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid var(--border);flex-wrap:wrap}
+
+.steps{--done:0;list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,1fr);position:relative}
+.steps::before,.steps::after{content:'';position:absolute;top:28px;left:12.5%;height:4px;border-radius:4px}
+.steps::before{width:75%;background:var(--subtle)}.steps::after{width:calc(75% * var(--done));background:var(--primary);animation:grow .8s ease}
+@keyframes grow{from{width:0}}
+.step{position:relative;z-index:1;width:100%;display:flex;flex-direction:column;align-items:center;gap:8px;padding:8px 0;border:0;background:none;color:var(--text-2);font:inherit;font-size:.8rem;cursor:pointer}
+.dot{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--subtle);border:2px solid var(--border);transition:transform .15s,box-shadow .15s}
+.step:hover .dot{transform:scale(1.1)}
+.step.done .dot{background:var(--primary);border-color:var(--primary);color:var(--on-primary)}
+.step.current .dot{box-shadow:0 0 0 6px color-mix(in srgb,var(--primary) 25%,transparent)}
+.step.picked{color:var(--text);font-weight:700}
+.stepInfo{display:flex;flex-direction:column;gap:2px;margin:12px 0;padding:12px 16px;border-radius:var(--r);background:var(--subtle)}
+.copy{display:inline-flex;align-items:center;gap:6px;padding:0;border:0;background:none;color:inherit;font:inherit;cursor:pointer}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+.tile{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:16px;border:1px solid var(--border);border-radius:var(--r);background:var(--surface);color:var(--text);font:inherit;text-align:left;text-decoration:none;cursor:pointer;transition:transform .15s,border-color .15s}
+.tile:hover{transform:translateY(-3px);border-color:var(--primary)}
+.tile svg{color:var(--primary)}.tile span{font-size:.8rem;color:var(--text-2)}
