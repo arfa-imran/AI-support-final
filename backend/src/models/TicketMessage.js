@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const maskSensitive = require('../utils/maskSensitive');
 
 const MESSAGE_SENDER_ROLES = ['customer', 'agent', 'admin'];
 const MESSAGE_TYPES = ['reply', 'internal_note', 'system'];
@@ -71,6 +72,7 @@ const ticketMessageSchema = new mongoose.Schema(
     },
     body: {
       type: String,
+      set: maskSensitive,
       required: [true, 'Message body is required'],
       trim: true,
       maxlength: [MAX_MESSAGE_LENGTH, `Message body cannot exceed ${MAX_MESSAGE_LENGTH} characters`],

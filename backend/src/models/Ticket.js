@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const maskSensitive = require('../utils/maskSensitive');
 
 const TICKET_STATUSES = ['open', 'in_progress', 'pending_customer', 'resolved', 'closed'];
 const TICKET_PRIORITIES = ['low', 'medium', 'high', 'urgent'];
@@ -25,11 +26,13 @@ const ticketSchema = new mongoose.Schema(
     },
     subject: {
       type: String,
+      set: maskSensitive,
       required: [true, 'Ticket subject is required'],
       trim: true,
     },
     description: {
       type: String,
+      set: maskSensitive,
       required: [true, 'Ticket description is required'],
       trim: true,
     },

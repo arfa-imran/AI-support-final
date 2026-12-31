@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const maskSensitive = require('../utils/maskSensitive');
 
 const CONVERSATION_SENDER_ROLES = ['customer', 'agent', 'admin', 'assistant', 'system'];
 const CONVERSATION_MESSAGE_ROLES = ['user', 'assistant', 'tool', 'system'];
@@ -93,6 +94,7 @@ const conversationMessageSchema = new mongoose.Schema(
     },
     content: {
       type: String,
+      set: maskSensitive,
       required: [true, 'Message content is required'],
       trim: true,
       maxlength: [

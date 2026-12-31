@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const maskSensitive = require('../utils/maskSensitive');
 
 const CONVERSATION_CHANNELS = ['web', 'api', 'widget', 'email', 'voice', 'other'];
 const CONVERSATION_STATUSES = ['active', 'resolved', 'archived', 'escalated'];
@@ -30,6 +31,7 @@ const conversationSchema = new mongoose.Schema(
     },
     title: {
       type: String,
+      set: maskSensitive,
       trim: true,
       maxlength: [200, 'Conversation title cannot exceed 200 characters'],
       default: null,
