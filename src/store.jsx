@@ -4,7 +4,9 @@ import {apiGet,apiPost,apiPatch,setToken,getToken,normalizeOrder,normalizeRefund
 const C=createContext(); export const useApp=()=>useContext(C)
 export const useBase=()=>{const {user}=useApp();return user.role==='customer'?'/portal':'/'+user.role}
 export const L=({to,...p})=><Link to={useBase()+to} {...p}/>
-const GUEST={role:'customer',email:'',name:'Guest',phone:'',address:'',guest:true}; export const STATUSES=['Processing','Shipped','Delivered']
+const GUEST={role:'customer',email:'',name:'Guest',phone:'',address:'',guest:true}; export const STATUSES=['Pending','Processing','Shipped','Delivered']
+// mirrors backend ALLOWED_STATUS_TRANSITIONS
+export const NEXT_STATUS={Pending:['Processing'],Processing:['Shipped','Delivered'],Shipped:['Delivered']}
 const now=()=>new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})
 const statusMap={Open:'open','In progress':'in_progress',Resolved:'resolved',Processing:'processing',Shipped:'shipped',Delivered:'delivered',Cancelled:'cancelled',Pending:'pending',Approved:'approved',Rejected:'rejected'}
 export function Provider({children}){

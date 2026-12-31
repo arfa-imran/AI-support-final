@@ -1,27 +1,29 @@
 import {useEffect,useState} from 'react'
 import {useParams} from 'react-router-dom'
 import s from './screens.module.css'
-import {useApp,STATUSES,L} from './store.jsx'
+import {useApp,STATUSES,NEXT_STATUS,L} from './store.jsx'
 import {Card,Badge,Button,Input,Modal,EmptyState,PageHeader,useToast,cx} from './ui.jsx'
 const tone=t=>({Approved:'success',Resolved:'success',Delivered:'success',Rejected:'danger',Pending:'warning',Open:'warning','In progress':'info',Shipped:'info',Processing:'neutral'}[t]||'neutral')
 const note=o=>o.delay>0?o.delay+' days late':o.status==='Delivered'?'Delivered '+o.ago+' days ago':'On time'
 const Sel=({label,children,...p})=><select aria-label={label} className={s.inl} {...p}>{children}</select>
+const nextOptions=c=>[c,...(NEXT_STATUS[c]||[])].map(x=><option key={x}>{x}</option>)
+const useChangeStatus=()=>{const {setStatus}=useApp(),toast=useToast();return async(id,v)=>{try{await setStatus(id,v);toast(id+' set to '+v,'success')}catch(e){toast(e.message,'danger')}}}
 const Tbl=({head,children})=><div className={s.tw}><table><thead><tr>{head.map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>{children}</tbody></table></div>
 
 export function StaffOrders(){
-  const {orders,addOrder,setStatus}=useApp(),toast=useToast(),[q,setQ]=useState(''),[st,setSt]=useState('All'),[open,setOpen]=useState(false),[item,setItem]=useState('')
+  const {orders,addOrder}=useApp(),change=useChangeStatus(),toast=useToast(),[q,setQ]=useState(''),[st,setSt]=useState('All'),[open,setOpen]=useState(false),[item,setItem]=useState('')
   const rows=orders.filter(o=>(st==='All'||o.status===st)&&(o.id+o.item).toLowerCase().includes(q.toLowerCase()))
   return <><PageHeader title="Orders" subtitle={orders.length+' orders in the system'} actions={<Button onClick={()=>setOpen(true)}>Add order</Button>}/>
     <Card><div className={s.toolbar}><input aria-label="Search orders" placeholder="Search orders" value={q} onChange={e=>setQ(e.target.value)}/><select aria-label="Filter by status" value={st} onChange={e=>setSt(e.target.value)}><option>All</option>{STATUSES.map(x=><option key={x}>{x}</option>)}</select></div>
-      {rows.length?<Tbl head={['Order','Item','Status','Note','']}>{rows.map(o=><tr key={o.id}><td><strong>{o.id}</strong></td><td>{o.item}</td><td><Sel label="Order status" value={o.status} onChange={e=>{setStatus(o.id,e.target.value);toast(o.id+' set to '+e.target.value,'success')}}>{STATUSES.map(x=><option key={x}>{x}</option>)}</Sel></td><td>{note(o)}</td><td><L to={'/orders/'+o.id}>Details</L></td></tr>)}</Tbl>:<EmptyState title="No matching orders"/>}</Card>
+      {rows.length?<Tbl head={['Order','Item','Status','Note','']}>{rows.map(o=><tr key={o.id}><td><strong>{o.id}</strong></td><td>{o.item}</td><td><Sel label="Order status" value={o.status} onChange={e=>change(o.id,e.target.value)}>{nextOptions(o.status)}</Sel></td><td>{note(o)}</td><td><L to={'/orders/'+o.id}>Details</L></td></tr>)}</Tbl>:<EmptyState title="No matching orders"/>}</Card>
     <Modal open={open} onClose={()=>setOpen(false)} title="Add order" footer={<><Button variant="ghost" onClick={()=>setOpen(false)}>Cancel</Button><Button onClick={()=>{if(item.trim()){addOrder(item);toast('Order added','success');setItem('');setOpen(false)}}}>Add order</Button></>}><Input label="Item" value={item} onChange={e=>setItem(e.target.value)}/></Modal></>
 }
 export function StaffOrderDetail(){
-  const {id}=useParams(),{orders,refunds,tickets,setStatus}=useApp(),o=orders.find(x=>x.id===id)
+  const {id}=useParams(),{orders,refunds,tickets}=useApp(),change=useChangeStatus(),o=orders.find(x=>x.id===id)
   if(!o)return <EmptyState title="Order not found"/>
   const rf=refunds.filter(r=>r.order===id),tk=tickets.filter(t=>t.order===id)
   return <><PageHeader title={o.id} subtitle={o.item}/><div className={s.split}>
-    <Card title="Order"><dl className={s.kv}><dt>Status</dt><dd><Sel label="Order status" value={o.status} onChange={e=>setStatus(o.id,e.target.value)}>{STATUSES.map(x=><option key={x}>{x}</option>)}</Sel></dd><dt>Delivery</dt><dd>{note(o)}</dd></dl></Card>
+    <Card title="Order"><dl className={s.kv}><dt>Status</dt><dd><Sel label="Order status" value={o.status} onChange={e=>change(o.id,e.target.value)}>{nextOptions(o.status)}</Sel></dd><dt>Delivery</dt><dd>{note(o)}</dd></dl></Card>
     <div className={s.stack}><Card title="Refunds for this order">{rf.length?rf.map(r=><div className={s.line} key={r.id}><span>{r.id} · {r.reason}</span><Badge tone={tone(r.status)}>{r.status}</Badge></div>):<p className={s.muted}>None</p>}</Card>
       <Card title="Tickets for this order">{tk.length?tk.map(t=><div className={s.line} key={t.id}><L to={'/tickets/'+t.id}>{t.id} · {t.subject}</L><Badge tone={tone(t.status)}>{t.status}</Badge></div>):<p className={s.muted}>None</p>}</Card></div></div></>
 }
