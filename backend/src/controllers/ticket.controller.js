@@ -4,6 +4,7 @@ const Ticket = require('../models/Ticket');
 const Order = require('../models/Order');
 const Refund = require('../models/Refund');
 const User = require('../models/User');
+const logAiAction = require('../services/logAiAction');
 const { TICKET_STATUSES, TICKET_PRIORITIES } = require('../models/Ticket');
 const { ROLES } = require('../middlewares/auth.middleware');
 const {
@@ -144,6 +145,17 @@ const createTicket = async (req, res, next) => {
       status: 'open',
       order: order ? order._id : null,
       refund: refund ? refund._id : null,
+    });
+
+    await logAiAction({
+      actor: req.user._id,
+      actorRole: req.user.role,
+      actionName: 'Support ticket opened',
+      category: 'ticket',
+      targetType: 'ticket',
+      targetId: ticket._id,
+      ticket: ticket._id,
+      detail: `Ticket ${ticket._id}: ${ticket.subject}`,
     });
 
     return res.status(201).json({

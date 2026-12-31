@@ -53,7 +53,7 @@ export function Chat(){
 
 export function AiLog(){
   const {log}=useApp(),[q,setQ]=useState(''),rows=log.filter(a=>(a.a+' '+a.d).toLowerCase().includes(q.toLowerCase()))
-  return <><PageHeader title="AI action log" subtitle="Everything the AI agent has done on behalf of customers."/>
+  return <><PageHeader title="AI action log" subtitle="AI replies and customer support activity."/>
     <Card><div className="stack"><Field l="Search" placeholder="Search actions" value={q} onChange={e=>setQ(e.target.value)} style={{maxWidth:320}}/>
     {rows.length?<div className="tw"><table><thead><tr><th>Time</th><th>Action</th><th>Details</th></tr></thead><tbody>{rows.map((a,i)=><tr key={i}><td>{a.t}</td><td>{a.a}</td><td>{a.d}</td></tr>)}</tbody></table></div>
     :<EmptyState icon={ScrollText} title={log.length?'No matching actions':'No AI actions yet'} text={log.length?'Try a different search.':'Actions the AI agent takes will show up here.'}/>}</div></Card></>

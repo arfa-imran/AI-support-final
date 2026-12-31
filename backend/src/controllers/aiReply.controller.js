@@ -2,6 +2,7 @@ const mongoose = require('mongoose');
 const Conversation = require('../models/Conversation');
 const ConversationMessage = require('../models/ConversationMessage');
 const Order = require('../models/Order');
+const logAiAction = require('../services/logAiAction');
 const { ROLES } = require('../middlewares/auth.middleware');
 
 const SYSTEM_PROMPT = `You are a friendly customer support assistant for an online shop.
@@ -62,6 +63,7 @@ const generateAiReply = async (req, res, next) => {
     });
 
     let content = '';
+    let usedModel = null;
     for (const model of models) {
       try {
         const response = await fetch(
@@ -85,6 +87,7 @@ const generateAiReply = async (req, res, next) => {
       }
       if (content) {
         console.log('Gemini reply from', model);
+        usedModel = model;
         break;
       }
     }
@@ -105,6 +108,16 @@ const generateAiReply = async (req, res, next) => {
       { _id: conversation._id },
       { $inc: { messageCount: 1 }, $max: { lastMessageAt: message.createdAt } }
     );
+
+    await logAiAction({
+      actor: req.user._id,
+      actorRole: 'assistant',
+      actionName: usedModel ? 'AI reply sent' : 'AI unavailable, backup reply sent',
+      category: 'conversation',
+      conversation: conversation._id,
+      status: usedModel ? 'succeeded' : 'failed',
+      detail: usedModel ? `Answered with ${usedModel}` : 'No Gemini model replied',
+    });
 
     return res.status(201).json({ status: 'success', conversationMessage: message });
   } catch (error) {

@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 const Order = require('../models/Order');
 const Refund = require('../models/Refund');
+const logAiAction = require('../services/logAiAction');
 const { REFUND_STATUSES } = require('../models/Refund');
 const { ROLES } = require('../middlewares/auth.middleware');
 const {
@@ -102,6 +103,16 @@ const submitRefund = async (req, res, next) => {
       status: 'pending',
       reviewedBy: null,
       reviewNotes: null,
+    });
+
+    await logAiAction({
+      actor: req.user._id,
+      actorRole: req.user.role,
+      actionName: 'Refund requested',
+      category: 'refund',
+      targetType: 'refund',
+      targetId: refund._id,
+      detail: `${refund.amount} ${refund.currency} for order ${order._id}, waiting for staff review`,
     });
 
     return res.status(201).json({
