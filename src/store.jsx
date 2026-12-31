@@ -18,7 +18,7 @@ export function Provider({children}){
  const login=async(email,password,role='customer')=>{const d=await apiPost('/auth/login',{email,password});if(d.user.role!==role)throw new Error(`This account has the ${d.user.role} role, not ${role}.`);setToken(d.token);setUser({...d.user,guest:false});await refresh();return d.user}
  const register=async(name,email,password)=>{const d=await apiPost('/auth/register',{name,email,password});setToken(d.token);setUser({...d.user,guest:false});await refresh();return d.user}
  const logout=()=>{setToken(null);sessionStorage.removeItem('sa:user');setUser(GUEST);setOrders([]);setRefunds([]);setTickets([]);setLog([])}
- const addOrder=async item=>{await apiPost('/orders',{items:[{name:item,quantity:1,unitPrice:0}],currency:'USD'});await refresh()}
+ const addOrder=async item=>{await apiPost('/orders',{items:[{name:item,quantity:1,unitPrice:25}],currency:'USD'});await refresh()}
  const setStatus=async(id,status)=>{await apiPatch(`/orders/${id}/status`,{status:statusMap[status]||status.toLowerCase()});await refresh()}
  const eligible=()=>[true,'Refund eligibility is reviewed by support staff.']
  const newRefund=async(order,reason)=>{const o=orders.find(x=>x.id===order);if(!o)throw new Error('Order not found');await apiPost('/refunds',{orderId:order,amount:o.totalAmount||0,reason});await refresh()}

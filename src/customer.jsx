@@ -30,14 +30,21 @@ export function MyOrderDetail(){
         <Link className={s.linkBtn} to={'/portal/tickets?order='+o.id}>Contact support</Link></div></Card></div></>
 }
 export function MyRefunds(){
-  const {orders,refunds,newRefund,eligible,addLog,user}=useApp(),toast=useToast(),[sp]=useSearchParams()
-  const [o,setO]=useState(sp.get('order')||orders[0].id),[why,setWhy]=useState('')
-  const ord=orders.find(x=>x.id===o)||orders[0],[ok,reason]=eligible(ord),mine=refunds.filter(r=>r.by===user.email)
+  const {orders,refunds,newRefund,user}=useApp(),toast=useToast(),[sp]=useSearchParams()
+  const [picked,setPicked]=useState(sp.get('order')||''),[why,setWhy]=useState(''),[msg,setMsg]=useState(''),[busy,setBusy]=useState(false)
+  const ord=orders.find(x=>x.id===picked)||orders[0],mine=refunds.filter(r=>r.by===user.email)
+  const submit=async e=>{e.preventDefault();if(!ord||busy)return;setBusy(true);setMsg('')
+    try{await newRefund(ord.id,why.trim()||'Customer requested a refund');toast('Refund requested','success');setWhy('')}
+    catch(err){setMsg(err.message)}
+    finally{setBusy(false)}}
   return <><PageHeader title="Refunds" subtitle="Ask for a refund and follow its progress."/><div className={s.stack}>
-    <Card title="Request a refund"><form className={s.form} onSubmit={e=>{e.preventDefault();const r=newRefund(o,why||reason,user.email);addLog('Refund requested',r.id);toast('Refund '+r.id+' requested','success');setWhy('')}}>
-      <Select label="Which order?" value={o} onChange={e=>setO(e.target.value)}>{orders.map(x=><option key={x.id} value={x.id}>{x.id} · {x.item}</option>)}</Select>
-      <p role="status" className={ok?s.ok:s.bad}>{ok?'Good news, this order qualifies. ':'This order doesn’t qualify yet. '}{reason}</p>
-      <Input label="Tell us what went wrong (optional)" value={why} onChange={e=>setWhy(e.target.value)}/><div><Button disabled={!ok}>Request refund</Button></div></form></Card>
+    <Card title="Request a refund">{ord?<form className={s.form} onSubmit={submit}>
+      <Select label="Which order?" value={ord.id} onChange={e=>setPicked(e.target.value)}>{orders.map(x=><option key={x.id} value={x.id}>{x.item} · {x.totalAmount} {x.currency} · {x.id}</option>)}</Select>
+      <p role="status" className={s.muted}>Support staff review every refund request.</p>
+      <Input label="Tell us what went wrong (optional)" value={why} onChange={e=>setWhy(e.target.value)}/>
+      {msg&&<p role="alert" className={s.bad}>{msg}</p>}
+      <div><Button disabled={busy}>{busy?'Sending…':'Request refund'}</Button></div></form>
+      :<p className={s.muted}>Place an order first, then you can request a refund.</p>}</Card>
     <Card title="My refund requests">{mine.length?mine.map(r=>{const done=r.status!=='Pending';return <div className={s.ocard} key={r.id} style={{marginBottom:12}}>
       <div className={s.ohead}><div><strong>{r.id}</strong><div className={s.muted}>Order {r.order}</div></div><Badge tone={tone(r.status)}>{r.status}</Badge></div>
       <div className={s.track}><span className={cx(s.tstep,s.on)}>✓ Submitted</span><span className={cx(s.tstep,s.on)}>✓ Under review</span><span className={cx(s.tstep,done&&s.on)}>{done?'✓ '+r.status:'Waiting for decision'}</span></div></div>}):<EmptyState icon={RotateCcw} title="No refund requests yet" text="When you request one, you can follow it here."/>}</Card></div></>
