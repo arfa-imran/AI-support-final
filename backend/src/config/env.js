@@ -123,7 +123,7 @@ const parseEnvironment = (environment = process.env) => {
   const apiRateLimitMax = parseInteger(
     environment.API_RATE_LIMIT_MAX,
     'API_RATE_LIMIT_MAX',
-    100,
+    3000,
     1,
     100000
   );

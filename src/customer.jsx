@@ -2,7 +2,7 @@ import {useEffect,useState} from 'react'
 import {Link,useNavigate,useParams,useSearchParams} from 'react-router-dom'
 import {RotateCcw,LifeBuoy,MessageSquare,Clock,Package,Truck,CheckCircle2,Copy} from 'lucide-react'
 import s from './screens.module.css'
-import {useApp,STATUSES} from './store.jsx'
+import {useApp,POLL_MS,STATUSES} from './store.jsx'
 import {Card,Badge,Button,Input,EmptyState,PageHeader,useToast,cx} from './ui.jsx'
 const tone=t=>({Approved:'success',Resolved:'success',Delivered:'success',Rejected:'danger',Pending:'warning',Open:'warning','In progress':'info',Shipped:'info',Processing:'neutral'}[t]||'neutral')
 const note=o=>o.delay>0?o.delay+' days late':o.status==='Delivered'?'Delivered '+o.ago+' days ago':'On time'
@@ -79,7 +79,7 @@ export function MyTickets(){
 }
 export function MyTicketDetail(){
   const {id}=useParams(),{tickets,replyTicket,loadThread,patchTicket,user}=useApp(),k=tickets.find(x=>x.id===id&&x.by===user.email),[txt,setTxt]=useState('')
-  useEffect(()=>{loadThread(id).catch(console.error)},[id])
+  useEffect(()=>{const load=()=>{if(!document.hidden)loadThread(id).catch(console.error)};load();const timer=setInterval(load,POLL_MS);return()=>clearInterval(timer)},[id])
   if(!k)return <EmptyState title="Ticket not found" action={<Link className={s.linkBtn} to="/portal/tickets">Back to help</Link>}/>
   return <><PageHeader title={k.subject} subtitle={k.id+' · '+(k.assignee?'Handled by '+k.assignee:'Waiting for an agent')} actions={<Badge tone={tone(k.status)}>{k.status}</Badge>}/>
     <Card title="Conversation with support"><div className={s.thread}>{k.msgs.map((m,i)=><div key={i} className={cx(s.bub,m.who==='customer'?s.mine:s.theirs)}><div className={s.who}>{m.who==='customer'?'You':'Support team'}</div>{m.text}</div>)}</div>

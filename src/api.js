@@ -5,7 +5,7 @@ export const setToken = token => token ? localStorage.setItem(TOKEN_KEY, token) 
 export async function api(path, options = {}) {
  const headers={'Content-Type':'application/json',...(options.headers||{})}; const token=getToken(); if(token) headers.Authorization=`Bearer ${token}`;
  const response=await fetch(`${API_URL}${path}`,{...options,headers}); const data=await response.json().catch(()=>({}));
- if(!response.ok) throw new Error(data.message||`Request failed (${response.status})`); return data;
+ if(!response.ok) throw Object.assign(new Error(data.message||`Request failed (${response.status})`),{status:response.status}); return data;
 }
 export const apiGet=path=>api(path);
 export const apiPost=(path,body)=>api(path,{method:'POST',body:JSON.stringify(body)});

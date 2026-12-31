@@ -1,7 +1,7 @@
 import {cloneElement,Children,useEffect,useState} from 'react'
 import {useParams} from 'react-router-dom'
 import s from './screens.module.css'
-import {useApp,STATUSES,NEXT_STATUS,L} from './store.jsx'
+import {useApp,POLL_MS,STATUSES,NEXT_STATUS,L} from './store.jsx'
 import {Card,Badge,Button,Input,Modal,EmptyState,PageHeader,useToast,cx} from './ui.jsx'
 const tone=t=>({Approved:'success',Resolved:'success',Delivered:'success',Rejected:'danger',Pending:'warning',Open:'warning','In progress':'info',Shipped:'info',Processing:'neutral'}[t]||'neutral')
 const note=o=>o.delay>0?o.delay+' days late':o.status==='Delivered'&&!o.ago?'Delivered today':o.status==='Delivered'?'Delivered '+o.ago+' days ago':'On time'
@@ -47,7 +47,7 @@ export function StaffTickets(){
 }
 export function StaffTicketDetail(){
   const {id}=useParams(),{tickets,patchTicket,replyTicket,loadThread,agents}=useApp(),t=tickets.find(x=>x.id===id),[txt,setTxt]=useState('')
-  useEffect(()=>{loadThread(id).catch(console.error)},[id])
+  useEffect(()=>{const load=()=>{if(!document.hidden)loadThread(id).catch(console.error)};load();const timer=setInterval(load,POLL_MS);return()=>clearInterval(timer)},[id])
   if(!t)return <EmptyState title="Ticket not found"/>
   return <><PageHeader title={t.id+' · '+t.subject} actions={<Badge tone={tone(t.status)}>{t.status}</Badge>}/><div className={s.split}>
     <Card title="Conversation"><div className={s.thread}>{t.msgs.map((m,i)=><div key={i} className={cx(s.bub,m.who==='agent'?s.mine:s.theirs)}><div className={s.who}>{m.who==='agent'?'Support team':'Customer'}</div>{m.text}</div>)}</div>

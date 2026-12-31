@@ -4,7 +4,7 @@ import {Link,useNavigate} from 'react-router-dom'
 const plural=(n,w)=>n+' '+w+(n===1?'':'s')
 import {RotateCcw,LifeBuoy,MessageSquare,Send,ShoppingBag,Inbox,Bot,Users,Plus,CheckCircle2} from 'lucide-react'
 import s from './dash.module.css'
-import {useApp,STATUSES,L} from './store.jsx'
+import {useApp,POLL_MS,STATUSES,L} from './store.jsx'
 import {Card,Badge,Button,Avatar,Input,Modal,EmptyState,PageHeader,useToast} from './ui.jsx'
 import {Donut,Bars,HeroChart} from './charts.jsx'
 const tone=t=>({Approved:'success',Resolved:'success',Delivered:'success',Active:'success',Rejected:'danger',Pending:'warning',Open:'warning',Away:'neutral','In progress':'info',Shipped:'info',Processing:'neutral'}[t]||'neutral')
@@ -22,7 +22,7 @@ function RequestsCard(){
 }
 export function ConversationsPage(){
   const {convos}=useApp(),[sel,setSel]=useState(null),[list,setList]=useState([]),c=convos.find(x=>x.id===sel)||convos[0]
-  useEffect(()=>{setList([]);if(!c)return;let live=true;apiGet(`/conversations/${c.id}/messages?limit=100`).then(d=>{if(live)setList(d.messages||[])}).catch(console.error);return()=>{live=false}},[c?.id])
+  useEffect(()=>{setList([]);if(!c)return;let live=true;const load=()=>{if(!document.hidden)apiGet(`/conversations/${c.id}/messages?limit=100`).then(d=>{if(live)setList(d.messages||[])}).catch(console.error)};load();const timer=setInterval(load,POLL_MS);return()=>{live=false;clearInterval(timer)}},[c?.id])
   return <><PageHeader title="Conversations" subtitle="Every customer chat with the AI agent."/>
     {c?<div className={`${s.grid} ${s.g2}`}><Card title={c.id+' · '+c.customer}><div className="thread">{list.map(m=><div key={m._id} className={'b '+(m.role==='user'?'me':'bot')}><div className="mute">{m.role==='user'?'Customer':m.role==='assistant'?'AI':'Support'}</div>{m.content}</div>)}</div></Card>
       <Card title="All conversations">{convos.map(x=><button key={x.id} className={s.convo+(x.id===c.id?' '+s.convoOn:'')} onClick={()=>setSel(x.id)}><span>{x.id} · {x.customer}</span><span className={s.muted}>{x.t}</span></button>)}</Card></div>

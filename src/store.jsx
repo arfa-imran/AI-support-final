@@ -8,6 +8,7 @@ const GUEST={role:'customer',email:'',name:'Guest',phone:'',address:'',guest:tru
 // mirrors backend ALLOWED_STATUS_TRANSITIONS
 export const NEXT_STATUS={Pending:['Processing'],Processing:['Shipped','Delivered'],Shipped:['Delivered']}
 const now=()=>new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})
+export const POLL_MS=15000
 const statusMap={Open:'open','In progress':'in_progress',Resolved:'resolved',Processing:'processing',Shipped:'shipped',Delivered:'delivered',Cancelled:'cancelled',Pending:'pending',Approved:'approved',Rejected:'rejected'}
 export function Provider({children}){
  const [user,setUser]=useState(()=>{try{return JSON.parse(sessionStorage.getItem('sa:user'))||GUEST}catch{return GUEST}})
@@ -15,8 +16,14 @@ export function Provider({children}){
  const [threads,setThreads]=useState({})
  const addAgentMessages=list=>setMsgs(m=>{const fresh=list.filter(r=>!m.some(x=>x.mid===r.id));return fresh.length?[...m,...fresh.map(r=>({mid:r.id,who:'agent',text:r.text}))]:m})
  const loadThread=async id=>{const d=await apiGet(`/tickets/${id}/messages?limit=100`);setThreads(x=>({...x,[id]:(d.messages||[]).map(m=>({id:m._id,who:(m.senderRole||m.sender?.role)==='customer'?'customer':'agent',text:m.body}))}))}
- const refresh=async()=>{if(!getToken())return;const results=await Promise.allSettled(['/orders','/refunds','/tickets','/ai-actions','/conversations'].map(p=>apiGet(p+'?limit=100')));results.forEach(x=>{if(x.status==='rejected')console.error(x.reason)});const [o,r,t,l,c]=results.map(x=>x.value);if(o)setOrders((o.orders||[]).map(normalizeOrder));if(r)setRefunds((r.refunds||[]).map(normalizeRefund));if(t)setTickets((t.tickets||[]).map(normalizeTicket));if(l)setLog((l.aiActionLogs||[]).map(x=>({t:new Date(x.createdAt).toLocaleString(),a:x.actionName,d:x.outputSummary?.detail||x.inputSummary?.detail||x.targetId||''})));if(c)setConvos((c.conversations||[]).map(x=>({id:x._id,customer:x.customer?.name||x.customer?.email||'Customer',t:new Date(x.updatedAt).toLocaleTimeString(),msgs:[]})))}
+ const refresh=async()=>{if(!getToken())return;const results=await Promise.allSettled(['/orders','/refunds','/tickets','/ai-actions','/conversations'].map(p=>apiGet(p+'?limit=100')));results.forEach(x=>{if(x.status==='rejected')console.error(x.reason)});const [o,r,t,l,c]=results.map(x=>x.value);if(o)setOrders((o.orders||[]).map(normalizeOrder));if(r)setRefunds((r.refunds||[]).map(normalizeRefund));if(t)setTickets((t.tickets||[]).map(normalizeTicket));if(l)setLog((l.aiActionLogs||[]).map(x=>({t:new Date(x.createdAt).toLocaleString(),a:x.actionName,d:x.outputSummary?.detail||x.inputSummary?.detail||x.targetId||''})));if(c)setConvos((c.conversations||[]).map(x=>({id:x._id,customer:x.customer?.name||x.customer?.email||'Customer',t:new Date(x.updatedAt).toLocaleTimeString(),msgs:[]})))
+  return results.some(x=>x.reason?.status===429)}
  useEffect(()=>{sessionStorage.setItem('sa:user',JSON.stringify(user))},[user]);useEffect(()=>{if(getToken())refresh().catch(console.error)},[])
+ // auto-update: poll while the tab is visible, back off for 5 min if rate limited
+ useEffect(()=>{if(user.guest)return;let busyNow=false,pauseUntil=0,last=Date.now()
+  const tick=async()=>{if(document.hidden||busyNow||Date.now()<pauseUntil||Date.now()-last<5000)return;busyNow=true;last=Date.now();try{if(await refresh())pauseUntil=Date.now()+300000}catch(e){console.error(e)}finally{busyNow=false}}
+  const timer=setInterval(tick,POLL_MS);window.addEventListener('focus',tick);document.addEventListener('visibilitychange',tick)
+  return()=>{clearInterval(timer);window.removeEventListener('focus',tick);document.removeEventListener('visibilitychange',tick)}},[user.guest,user.role])
  const login=async(email,password,role='customer')=>{const d=await apiPost('/auth/login',{email,password});if(d.user.role!==role)throw new Error(`This account has the ${d.user.role} role, not ${role}.`);setToken(d.token);setUser({...d.user,guest:false});await refresh();return d.user}
  const register=async(name,email,password)=>{const d=await apiPost('/auth/register',{name,email,password});setToken(d.token);setUser({...d.user,guest:false});await refresh();return d.user}
  const logout=()=>{setToken(null);sessionStorage.removeItem('sa:user');setUser(GUEST);setOrders([]);setRefunds([]);setTickets([]);setLog([])}
