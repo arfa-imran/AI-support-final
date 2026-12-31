@@ -54,3 +54,5 @@
 .cLink{flex:none}
 .link{min-height:44px}
 @media(max-width:639px){.crumbs li:not(:last-child){display:none}.crumbs li+li::before{display:none}.top{padding:0 14px;height:68px}.cMain{padding-top:16px}}
+
+@media(max-width:640px){.cBar{flex-wrap:wrap;height:auto;padding:10px 12px;row-gap:8px}.cBar>.right{margin-left:auto}.cNav{order:3;flex:0 0 100%}}

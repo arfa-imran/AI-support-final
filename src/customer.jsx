@@ -17,14 +17,22 @@ function Progress({order}){
 }
 const Select=({label,children,...p})=><label className="f">{label}<select {...p}>{children}</select></label>
 
+const Mini=({status})=>{const i=STATUSES.indexOf(status);return <div className={s.mini} role="img" aria-label={'Status: '+status}><div>{STATUSES.map((x,k)=><i key={x} className={cx(k<=i&&s.on)}/>)}</div><span>{i<0?status:'Step '+(i+1)+' of '+STATUSES.length}</span></div>}
+
 export function MyOrders(){
-  const {orders,addOrder}=useApp(),toast=useToast(),[item,setItem]=useState('')
+  const {orders,addOrder}=useApp(),toast=useToast(),[item,setItem]=useState(''),[f,setF]=useState('All')
+  const rows=orders.filter(o=>f==='All'||o.status===f),count=x=>x==='All'?orders.length:orders.filter(o=>o.status===x).length
+  const when=o=>o.status==='Delivered'&&!o.ago?'Delivered today':note(o)
+  const place=async e=>{e.preventDefault();if(!item.trim())return;try{await addOrder(item);toast('Order placed','success');setItem('')}catch(err){toast(err.message,'danger')}}
   return <><PageHeader title="My orders" subtitle="Track your purchases and get help with any of them."/>
-    <div className={s.cards}>{orders.map(o=><div className={s.ocard} key={o.id}>
-      <div className={s.ohead}><div><strong>{o.item}</strong><div className={o.delay>0?s.late:s.muted}>{o.id} · {note(o)}</div></div><Badge tone={tone(o.status)}>{o.status}</Badge></div>
-      <Track status={o.status}/>
-      <div className={s.actions}><Link className={s.linkBtn} to={'/portal/orders/'+o.id}>Track order</Link><Link className={s.linkBtn} to={'/portal/refunds?order='+o.id}>Request refund</Link><Link className={s.linkBtn} to={'/portal/tickets?order='+o.id}>Get help</Link></div></div>)}</div>
-    <Card title="Place a new order (demo)"><form className={s.row} onSubmit={e=>{e.preventDefault();if(item.trim()){addOrder(item);toast('Order placed','success');setItem('')}}}><Input label="What did you order?" value={item} onChange={e=>setItem(e.target.value)} style={{minWidth:240}}/><Button>Place order</Button></form></Card></>
+    <div className={s.toolbar}>{['All',...STATUSES].map(x=><button type="button" key={x} className={cx(s.fchip,f===x&&s.sel)} aria-pressed={f===x} onClick={()=>setF(x)}>{x} ({count(x)})</button>)}</div>
+    {rows.length?<div className={s.cards}>{rows.map(o=><div className={cx(s.ocard,s.lift)} key={o.id}>
+      <div className={s.ohead}><div className={s.otitle}><strong>{o.item}</strong><div className={s.oid} title={o.id}>#{o.id.slice(-8)}</div></div><Badge tone={tone(o.status)}>{o.status}</Badge></div>
+      <Mini status={o.status}/>
+      <div className={o.delay>0?s.late:s.muted}>{when(o)}</div>
+      <div className={s.ofoot}><Link className={cx(s.linkBtn,s.main)} to={'/portal/orders/'+o.id}>Track order</Link><Link className={s.linkBtn} to={'/portal/refunds?order='+o.id}>Refund</Link><Link className={s.linkBtn} to={'/portal/tickets?order='+o.id}>Help</Link></div></div>)}</div>
+    :<div className={s.gapb}><EmptyState title={orders.length?'No '+f.toLowerCase()+' orders':'No orders yet'}/></div>}
+    <Card title="Place a new order (demo)"><form className={s.order} onSubmit={place}><input aria-label="What did you order?" placeholder="What did you order?" value={item} onChange={e=>setItem(e.target.value)}/><Button>Place order</Button></form></Card></>
 }
 export function MyOrderDetail(){
   const {id}=useParams(),{orders,eligible,send}=useApp(),nav=useNavigate(),toast=useToast(),o=orders.find(x=>x.id===id)

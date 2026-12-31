@@ -37,3 +37,18 @@
 .tile{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:16px;border:1px solid var(--border);border-radius:var(--r);background:var(--surface);color:var(--text);font:inherit;text-align:left;text-decoration:none;cursor:pointer;transition:transform .15s,border-color .15s}
 .tile:hover{transform:translateY(-3px);border-color:var(--primary)}
 .tile svg{color:var(--primary)}.tile span{font-size:.8rem;color:var(--text-2)}
+
+.lift{transition:transform .15s,border-color .15s}.lift:hover{transform:translateY(-3px);border-color:var(--primary)}
+.otitle{min-width:0;overflow-wrap:anywhere}.oid{color:var(--text-2);font-size:.8rem;font-family:ui-monospace,monospace}
+.mini div{display:flex;gap:6px}.mini i{flex:1;height:8px;border-radius:8px;background:var(--subtle)}.mini i.on{background:var(--primary)}.mini span{display:block;margin-top:6px;font-size:.75rem;color:var(--text-2)}
+.ofoot{display:flex;gap:8px}.ofoot a{justify-content:center}.ofoot a:first-child{flex:1}
+.gapb{margin-bottom:24px}
+.order{display:flex;gap:10px;flex-wrap:wrap}.order input{flex:1;min-width:180px;width:auto}
+
+.subj{min-width:220px}
+@media(max-width:640px){
+.tw table,.tw tbody,.tw tr,.tw td{display:block;width:100%}.tw thead{display:none}
+.tw tr{border:1px solid var(--border);border-radius:var(--r);padding:8px 12px;margin-bottom:12px}
+.tw td{display:flex;justify-content:space-between;align-items:center;gap:12px;border:0;padding:6px 0;min-width:0;text-align:right;overflow-wrap:anywhere}
+.tw td[data-label]::before{content:attr(data-label);color:var(--text-2);font-size:.78rem;font-weight:600;text-align:left;flex:none;white-space:nowrap}
+}
