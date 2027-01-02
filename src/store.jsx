@@ -1,101 +1,42 @@
-import {createContext,useContext,useEffect,useRef,useState} from 'react'
+import {createContext,useContext,useEffect,useState} from 'react'
 import {Link} from 'react-router-dom'
-const C=createContext()
-export const useApp=()=>useContext(C)
+import {apiGet,apiPost,apiPatch,setToken,getToken,normalizeOrder,normalizeRefund,normalizeTicket} from './api.js'
+const C=createContext(); export const useApp=()=>useContext(C)
 export const useBase=()=>{const {user}=useApp();return user.role==='customer'?'/portal':'/'+user.role}
-export const L=({to,...p})=>{const b=useBase();return <Link to={b+to} {...p}/>}
-const nextId=(p,list)=>p+(list.reduce((m,x)=>Math.max(m,parseInt(String(x.id).replace(/\D/g,''))||0),0)+1)
+export const L=({to,...p})=><Link to={useBase()+to} {...p}/>
+const GUEST={role:'customer',email:'',name:'Guest',phone:'',address:'',guest:true}; export const STATUSES=['Pending','Processing','Shipped','Delivered']
+// mirrors backend ALLOWED_STATUS_TRANSITIONS
+export const NEXT_STATUS={Pending:['Processing'],Processing:['Shipped','Delivered'],Shipped:['Delivered']}
 const now=()=>new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})
-const stamp=()=>new Date().toLocaleString([],{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})
-const seed=[{id:'ORD-1001',item:'Wireless headphones',status:'Shipped',delay:5,ago:0},{id:'ORD-1002',item:'Laptop stand',status:'Delivered',delay:0,ago:2},{id:'ORD-1003',item:'Phone case',status:'Processing',delay:0,ago:0},{id:'ORD-1004',item:'Mechanical keyboard',status:'Delivered',delay:0,ago:30}]
-export const STATUSES=['Processing','Shipped','Delivered']
-const GUEST={role:'customer',email:'alex@demo.com',name:'Alex',phone:'',address:'',guest:true}
-
-// Shared demo data is saved in localStorage and synced between browser tabs.
-// The logged-in user is saved per tab (sessionStorage), so two tabs can be two different people.
-function useShared(key,init){
-  const k='sa:'+key,first=useRef(true)
-  const [v,setV]=useState(()=>{try{const x=localStorage.getItem(k);return x?JSON.parse(x):init}catch{return init}})
-  useEffect(()=>{if(first.current){first.current=false;return};try{localStorage.setItem(k,JSON.stringify(v))}catch{}},[v])
-  useEffect(()=>{const h=e=>{if(e.key===k&&e.newValue){try{setV(JSON.parse(e.newValue))}catch{}}};window.addEventListener('storage',h);return()=>window.removeEventListener('storage',h)},[])
-  return [v,setV]
-}
-export const resetDemo=()=>{try{Object.keys(localStorage).filter(x=>x.startsWith('sa:')).forEach(x=>localStorage.removeItem(x));sessionStorage.clear()}catch{};location.assign('/')}
+export const POLL_MS=15000
+const statusMap={Open:'open','In progress':'in_progress',Resolved:'resolved',Processing:'processing',Shipped:'shipped',Delivered:'delivered',Cancelled:'cancelled',Pending:'pending',Approved:'approved',Rejected:'rejected'}
 export function Provider({children}){
-  const [user,setUser]=useState(()=>{try{const x=sessionStorage.getItem('sa:user');return x?JSON.parse(x):GUEST}catch{return GUEST}})
-  useEffect(()=>{try{sessionStorage.setItem('sa:user',JSON.stringify(user))}catch{}},[user])
-  const [orders,setOrders]=useShared('orders',seed)
-  const [refunds,setRefunds]=useShared('refunds',[])
-  const [tickets,setTickets]=useShared('tickets',[])
-  const [log,setLog]=useShared('log',[])
-  const [msgs,setMsgs]=useShared('msgs',[{who:'bot',text:'Hi, I can check an order, start a refund or raise a ticket. What do you need?'}])
-  const [busy,setBusy]=useState(false)
-  const [pending,setPending]=useState(null)
-  const meta={intent:'General question'}
-  const [requests,setRequests]=useShared('requests',[])
-  const [convos,setConvos]=useShared('convos',[
-    {id:'C-1',customer:'Sam',t:'09:12',sample:true,msgs:[{who:'bot',text:'Hi, how can I help?'},{who:'me',text:'Where is ORD-1003?'},{who:'bot',text:'Phone case (ORD-1003) is processing.',intent:'Order status'}]},
-    {id:'C-2',customer:'Lina',t:'08:40',sample:true,msgs:[{who:'bot',text:'Hi, how can I help?'},{who:'me',text:'My order is delayed, I want a refund'},{who:'bot',text:'Done. Your refund is waiting for staff approval.',intent:'Refund request',action:{label:'Refund created: RF-9',detail:'ORD-1001 · It is 5 days late.'}}]}])
-  const newChat=()=>{if(msgs.length>1)setConvos(c=>[{id:nextId('C-',c),customer:user.name,t:now(),msgs},...c]);setMsgs(msgs.slice(0,1))}
-  const [agents,setAgents]=useShared('agents',[{id:1,name:'Maya Khan',email:'maya@support.com',status:'Active'},{id:2,name:'Omar Ali',email:'omar@support.com',status:'Active'},{id:3,name:'Sara Noor',email:'sara@support.com',status:'Away'}])
-  const addAgent=(name,email)=>setAgents(a=>[...a,{id:a.reduce((m,x)=>Math.max(m,x.id),0)+1,name:name.trim(),email:email.trim(),status:'Active'}])
-  const toggleAgent=id=>setAgents(a=>a.map(x=>x.id===id?{...x,status:x.status==='Active'?'Away':'Active'}:x))
-  const addLog=(a,d)=>setLog(l=>[{t:now(),a,d},...l])
-  const login=(role,email)=>{const n=(email.split('@')[0]||'User').replace(/[._-]+/g,' ').replace(/\b\w/g,c=>c.toUpperCase());setUser({role,email,name:n,phone:'',address:''})}
-  const addOrder=item=>setOrders(o=>[...o,{id:nextId('ORD-',o.length?o:[{id:1000}]),item:item.trim(),status:'Processing',delay:0,ago:0}])
-  const setStatus=(id,status)=>setOrders(o=>o.map(x=>x.id===id?{...x,status,delay:status==='Shipped'?x.delay:0}:x))
-  const eligible=o=>{
-    if(refunds.some(r=>r.order===o.id))return[false,'A refund was already requested for this order.']
-    if(o.status==='Shipped'&&o.delay>=3)return[true,'It is '+o.delay+' days late.']
-    if(o.status==='Delivered'&&o.ago<=7)return[true,'Delivered '+o.ago+' day(s) ago, inside the 7-day window.']
-    if(o.status==='Delivered')return[false,'Delivered '+o.ago+' days ago, outside the 7-day window.']
-    return[false,'The order is still on time, so no refund applies yet.']
-  }
-  const newRefund=(order,reason,by)=>{const r={id:nextId('RF-',refunds),order,reason,by,status:'Pending'};setRefunds(x=>[...x,r]);return r}
-  const setRefund=(id,status)=>{setRefunds(r=>r.map(x=>x.id===id?{...x,status}:x));addLog(status+' refund',id)}
-  // Ticket from the portal form (opts.auto) gets an instant first reply from the AI agent.
-  // Replace the setTimeout with the backend call when the API is ready.
-  const aiReply=k=>{
-    const o=orders.find(x=>x.id===k.order),p=['Thanks for getting in touch. I have logged this as '+k.id+' ('+k.category.toLowerCase()+').']
-    if(o){
-      p.push(o.item+' ('+o.id+') is '+o.status.toLowerCase()+(o.delay>0?' and running '+o.delay+' days late':'')+'.')
-      if(k.category==='Refund'){const [ok,why]=eligible(o);p.push(ok?'It looks eligible for a refund: '+why:'A refund is not available yet: '+why)}
-    }else if(['Refund','Order issue','Delivery'].includes(k.category))p.push('Replying with your order number will help the team move faster.')
-    p.push('A support agent will review your ticket and reply here.')
-    return p.join(' ')
-  }
-  const newTicket=(subject,order,by,opts={})=>{
-    const k={id:nextId('TK-',tickets),order:order||'None',subject:subject.trim(),by,status:'Open',assignee:'',category:opts.category||'Other',created:stamp(),ts:Date.now(),ai:opts.auto?'pending':'',msgs:[{who:'customer',text:(opts.message||subject).trim(),t:now()}]}
-    setTickets(t=>[...t,k])
-    if(opts.auto){const reply=aiReply(k);setTimeout(()=>{setTickets(t=>t.map(x=>x.id===k.id?{...x,ai:'',msgs:[...x.msgs,{who:'ai',text:reply,t:now()}]}:x));addLog('Replied to ticket',k.id)},1600)}
-    return k}
-  const patchTicket=(id,p)=>setTickets(t=>t.map(x=>x.id===id?{...x,...p}:x))
-  const replyTicket=(id,who,text)=>setTickets(t=>t.map(x=>x.id===id?{...x,msgs:[...x.msgs,{who,text,t:now()}]}:x))
-  const think=text=>{
-    const m=text.match(/ord-?(\d{4})/i),id=m?'ORD-'+m[1]:null,l=text.toLowerCase()
-    let it=/refund|money back|return/.test(l)?'refund':/ticket|complain|human|agent|support/.test(l)?'ticket':(/where|status|track|order/.test(l)||id)?'status':'other'
-    if(id&&pending&&!/refund|ticket|where|status|track/.test(l))it=pending
-    setPending(null);meta.intent={status:'Order status',refund:'Refund request',ticket:'Support ticket',other:'General question'}[it]
-    const o=orders.find(x=>x.id===id)
-    if(it==='status'||it==='refund'){
-      if(!id){setPending(it);return{text:'Sure. What is your order number? For example, ORD-1001.'}}
-      if(!o)return{text:'I can’t find '+id+'.'}
-    }
-    if(it==='status'){addLog('Checked order',o.id);return{text:o.item+' ('+o.id+') is '+o.status.toLowerCase()+(o.delay?' and '+o.delay+' days late.':'.')}}
-    if(it==='refund'){
-      const [ok,why]=eligible(o)
-      if(!ok)return{text:'I can’t refund '+o.id+'. '+why}
-      const r=newRefund(o.id,why,user.email);addLog('Created refund',r.id+' for '+o.id)
-      return{text:'Done. Your refund is waiting for staff approval.',action:{label:'Refund created: '+r.id,detail:o.id+' · '+why}}
-    }
-    if(it==='ticket'){const k=newTicket(text,id,user.email);addLog('Created ticket',k.id);return{text:'I passed this to the support team.',action:{label:'Ticket created: '+k.id,detail:'Status: Open'}}}
-    return{text:'I can check an order, start a refund, or raise a ticket.'}
-  }
-  const send=text=>{
-    if(!text.trim()||busy)return
-    setMsgs(m=>[...m,{who:'me',text}]);setBusy(true)
-    setTimeout(()=>{const r=think(text);setRequests(q=>[{id:q.length+1,text,intent:meta.intent,t:now(),customer:user.name},...q]);setMsgs(m=>[...m,{who:'bot',intent:meta.intent,...r}]);setBusy(false)},700)
-  }
-  const v={convos,requests,eligible,agents,addAgent,toggleAgent,user,setUser,login,logout:()=>setUser(GUEST),orders,addOrder,setStatus,refunds,newRefund,setRefund,tickets,newTicket,patchTicket,replyTicket,log,addLog,msgs,busy,send,clearChat:newChat}
-  return <C.Provider value={v}>{children}</C.Provider>
+ const [user,setUser]=useState(()=>{try{return JSON.parse(sessionStorage.getItem('sa:user'))||GUEST}catch{return GUEST}})
+ const [orders,setOrders]=useState([]),[refunds,setRefunds]=useState([]),[tickets,setTickets]=useState([]),[log,setLog]=useState([]),[msgs,setMsgs]=useState([{who:'bot',text:'Hi, I can check an order or help create a support ticket. What do you need?'}]),[convos,setConvos]=useState([]),[requests,setRequests]=useState([]),[agents]=useState([]),[busy,setBusy]=useState(false),[conversationId,setConversationId]=useState(null)
+ const [threads,setThreads]=useState({})
+ const addAgentMessages=list=>setMsgs(m=>{const fresh=list.filter(r=>!m.some(x=>x.mid===r.id));return fresh.length?[...m,...fresh.map(r=>({mid:r.id,who:'agent',text:r.text}))]:m})
+ const loadThread=async id=>{const d=await apiGet(`/tickets/${id}/messages?limit=100`);setThreads(x=>({...x,[id]:(d.messages||[]).map(m=>({id:m._id,who:(m.senderRole||m.sender?.role)==='customer'?'customer':'agent',text:m.body}))}))}
+ const refresh=async()=>{if(!getToken())return;const results=await Promise.allSettled(['/orders','/refunds','/tickets','/ai-actions','/conversations'].map(p=>apiGet(p+'?limit=100')));results.forEach(x=>{if(x.status==='rejected')console.error(x.reason)});const [o,r,t,l,c]=results.map(x=>x.value);if(o)setOrders((o.orders||[]).map(normalizeOrder));if(r)setRefunds((r.refunds||[]).map(normalizeRefund));if(t)setTickets((t.tickets||[]).map(normalizeTicket));if(l)setLog((l.aiActionLogs||[]).map(x=>({t:new Date(x.createdAt).toLocaleString(),a:x.actionName,d:x.outputSummary?.detail||x.inputSummary?.detail||x.targetId||''})));if(c)setConvos((c.conversations||[]).map(x=>({id:x._id,customer:x.customer?.name||x.customer?.email||'Customer',t:new Date(x.updatedAt).toLocaleTimeString(),msgs:[]})))
+  return results.some(x=>x.reason?.status===429)}
+ useEffect(()=>{sessionStorage.setItem('sa:user',JSON.stringify(user))},[user]);useEffect(()=>{if(getToken())refresh().catch(console.error)},[])
+ // auto-update: poll while the tab is visible, back off for 5 min if rate limited
+ useEffect(()=>{if(user.guest)return;let busyNow=false,pauseUntil=0,last=Date.now()
+  const tick=async()=>{if(document.hidden||busyNow||Date.now()<pauseUntil||Date.now()-last<5000)return;busyNow=true;last=Date.now();try{if(await refresh())pauseUntil=Date.now()+300000}catch(e){console.error(e)}finally{busyNow=false}}
+  const timer=setInterval(tick,POLL_MS);window.addEventListener('focus',tick);document.addEventListener('visibilitychange',tick)
+  return()=>{clearInterval(timer);window.removeEventListener('focus',tick);document.removeEventListener('visibilitychange',tick)}},[user.guest,user.role])
+ const login=async(email,password,role='customer')=>{const d=await apiPost('/auth/login',{email,password});if(d.user.role!==role)throw new Error(`This account has the ${d.user.role} role, not ${role}.`);setToken(d.token);setUser({...d.user,guest:false});await refresh();return d.user}
+ const register=async(name,email,password)=>{const d=await apiPost('/auth/register',{name,email,password});setToken(d.token);setUser({...d.user,guest:false});await refresh();return d.user}
+ const logout=()=>{setToken(null);sessionStorage.removeItem('sa:user');setUser(GUEST);setOrders([]);setRefunds([]);setTickets([]);setLog([])}
+ const addOrder=async item=>{await apiPost('/orders',{items:[{name:item,quantity:1,unitPrice:25}],currency:'USD'});await refresh()}
+ const setStatus=async(id,status)=>{await apiPatch(`/orders/${id}/status`,{status:statusMap[status]||status.toLowerCase()});setOrders(list=>list.map(x=>x.id===id?{...x,status}:x));await refresh()}
+ const eligible=()=>[true,'Refund eligibility is reviewed by support staff.']
+ const newRefund=async(order,reason)=>{const o=orders.find(x=>x.id===order);if(!o)throw new Error('Order not found');await apiPost('/refunds',{orderId:order,amount:o.totalAmount||0,reason});await refresh()}
+ const setRefund=async(id,status)=>{await apiPatch(`/refunds/${id}/status`,{status:statusMap[status]||status.toLowerCase()});await refresh()}
+ const newTicket=async(subject,order)=>{const p={subject,description:subject,priority:'medium',category:'general'};if(order&&order!=='None')p.orderId=order;const d=await apiPost('/tickets',p);await refresh();return d.ticket}
+ const patchTicket=async(id,p)=>{const b={};if(p.status)b.status=statusMap[p.status]||p.status.toLowerCase();if(p.subject)b.subject=p.subject;if(p.description)b.description=p.description;await apiPatch(`/tickets/${id}`,b);await refresh()}
+ const replyTicket=async(id,who,text)=>{await apiPost(`/tickets/${id}/messages`,{body:text,messageType:'reply',isInternal:false});await loadThread(id);await refresh()}
+ const addAgent=()=>{throw new Error('Agent creation is not exposed by the backend API yet.')};const toggleAgent=()=>{throw new Error('Agent status management is not exposed by the backend API yet.')}
+ const send=async text=>{if(!text.trim()||busy)return;setMsgs(m=>[...m,{who:'me',text}]);setBusy(true);try{let cid=conversationId;if(!cid){const c=await apiPost('/conversations',{channel:'web',title:text.slice(0,80)});cid=c.conversation?._id||c._id;setConversationId(cid)}await apiPost(`/conversations/${cid}/messages`,{content:text,role:'user',senderRole:'customer'});if(!/https?:\/\/|www\./i.test(text)&&/human|agent|complaint|ticket|support/i.test(text)){const t=await newTicket(text,null);setMsgs(m=>[...m,{who:'bot',text:'I created a support ticket for your request.',ticketId:t._id,action:{label:'Ticket created',detail:t._id}}])}else{const d=await apiPost(`/conversations/${cid}/reply`,{});setMsgs(m=>[...m,{who:'bot',text:d.conversationMessage.content}])}setRequests(q=>[{id:Date.now(),text,intent:'Customer message',t:now(),customer:user.name},...q]);await refresh()}catch(e){setMsgs(m=>[...m,{who:'bot',text:`Sorry, the request failed: ${e.message}`}])}finally{setBusy(false)}}
+ const clearChat=()=>{setConversationId(null);setMsgs([{who:'bot',text:'Hi, I can check an order or help create a support ticket. What do you need?'}])}
+ const v={convos,requests,eligible,agents,addAgent,toggleAgent,user,setUser,login,register,logout,orders,addOrder,setStatus,refunds,newRefund,setRefund,tickets:tickets.map(t=>threads[t.id]?{...t,msgs:[...t.msgs,...threads[t.id]]}:t),loadThread,addAgentMessages,newTicket,patchTicket,replyTicket,log,msgs,busy,send,clearChat,refresh};return <C.Provider value={v}>{children}</C.Provider>
 }
