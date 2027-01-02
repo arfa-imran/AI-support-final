@@ -314,3 +314,12 @@ database details, or credential fields.
 - [ ] **Authentication & Security**: JWT-based authentication and role-based access control (RBAC).
 - [ ] **AI Support Agent Core**: LLM integration for conversational customer support and intent classification.
 - [ ] **Action Execution Engine**: Tool and API calling pipeline for automated ticket resolution and customer actions.
+
+## Parcel tracking in chat
+
+1. Create a free API account at https://api.17track.net and copy the Security Key.
+2. Add `TRACK17_API_KEY=your_key` to `backend/.env` (and to Render environment variables).
+3. Restart the backend. In the customer chat, send e.g. `TCS 123456789012` or paste a courier tracking link.
+
+Test without a database or key: `node --test tests/tracking.test.js`.
+`GET /api/v1/tracking/carriers` (login required) lists all stores and courier companies.

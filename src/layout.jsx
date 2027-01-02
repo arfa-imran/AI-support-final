@@ -9,7 +9,7 @@ export function AuthLayout({children}){
   return <div className={s.auth}><header className={s.authTop}><Brand to="/login"/><div className={s.right}><ThemeToggle/><Link to="/portal" className={s.authLink}>Customer portal</Link></div></header><main className={cx(s.authMain,'authmain')}>{children}</main></div>
 }
 export const home=r=>r==='customer'?'/portal':'/'+r
-const nav=role=>{const b=home(role);return role==='customer'?[[b,'Home',Home],[b+'/chat','Chat',MessageSquare],[b+'/orders','Orders',ShoppingBag],[b+'/refunds','Refunds',RotateCcw],[b+'/tickets','Support Tickets',LifeBuoy],[b+'/profile','Profile',User]]
+const nav=role=>{const b=home(role);return role==='customer'?[[b,'Home',Home],[b+'/chat','Chat',MessageSquare],[b+'/parcels','My Parcels',ShoppingBag],[b+'/orders','Orders',ShoppingBag],[b+'/refunds','Refunds',RotateCcw],[b+'/tickets','Support Tickets',LifeBuoy],[b+'/profile','Profile',User]]
  :[[b,'Dashboard',LayoutDashboard],[b+'/orders','Orders',ShoppingBag],[b+'/refunds','Refunds',RotateCcw],[b+'/tickets','Support Tickets',LifeBuoy],[b+'/conversations','Conversations',MessageSquare],[b+'/log','AI Action Log',ScrollText],...(role==='admin'?[[b+'/agents','Agents',Users]]:[]),[b+'/profile','Profile',User]]}
 export function DashboardShell(){
   const {user,logout,tickets,refunds}=useApp(),toast=useToast(),go=useNavigate(),{pathname}=useLocation()

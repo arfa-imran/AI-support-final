@@ -2,6 +2,8 @@ const mongoose = require('mongoose');
 const Conversation = require('../models/Conversation');
 const ConversationMessage = require('../models/ConversationMessage');
 const Order = require('../models/Order');
+const { trackingReply } = require('../tracking');
+const TrackedParcel = require('../models/TrackedParcel');
 const logAiAction = require('../services/logAiAction');
 const { ROLES } = require('../middlewares/auth.middleware');
 
@@ -25,9 +27,6 @@ const generateAiReply = async (req, res, next) => {
       return fail(res, 403, 'You do not have permission to access this conversation');
     }
 
-    const apiKey = process.env.GEMINI_API_KEY;
-    if (!apiKey) return fail(res, 503, 'AI is not configured');
-
     const history = (
       await ConversationMessage.find({
         conversation: conversation._id,
@@ -40,6 +39,14 @@ const generateAiReply = async (req, res, next) => {
     if (!history.length || history[history.length - 1].role !== 'user') {
       return fail(res, 400, 'There is no new customer message to answer');
     }
+
+    // Tracking links and numbers are answered from courier data, never written by the AI.
+    const tracked = await trackingReply(history[history.length - 1].content, {
+      onFound: (parcel) =>
+        TrackedParcel.updateOne({ user: conversation.customer, number: parcel.number }, { $set: parcel }, { upsert: true }),
+    });
+    const apiKey = process.env.GEMINI_API_KEY;
+    if (!tracked && !apiKey) return fail(res, 503, 'AI is not configured');
 
     const orders = await Order.find({ user: conversation.customer }).sort({ createdAt: -1 }).limit(5);
     const orderText = orders.length
@@ -62,9 +69,9 @@ const generateAiReply = async (req, res, next) => {
       })),
     });
 
-    let content = '';
+    let content = tracked || '';
     let usedModel = null;
-    for (const model of models) {
+    for (const model of tracked ? [] : models) {
       try {
         const response = await fetch(
           `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
@@ -112,11 +119,11 @@ const generateAiReply = async (req, res, next) => {
     await logAiAction({
       actor: req.user._id,
       actorRole: 'assistant',
-      actionName: usedModel ? 'AI reply sent' : 'AI unavailable, backup reply sent',
+      actionName: tracked ? 'Parcel tracking reply sent' : usedModel ? 'AI reply sent' : 'AI unavailable, backup reply sent',
       category: 'conversation',
       conversation: conversation._id,
-      status: usedModel ? 'succeeded' : 'failed',
-      detail: usedModel ? `Answered with ${usedModel}` : 'No Gemini model replied',
+      status: tracked || usedModel ? 'succeeded' : 'failed',
+      detail: tracked ? 'Handled by tracking module' : usedModel ? `Answered with ${usedModel}` : 'No Gemini model replied',
     });
 
     return res.status(201).json({ status: 'success', conversationMessage: message });
